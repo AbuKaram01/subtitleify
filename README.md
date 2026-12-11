@@ -16,7 +16,6 @@ Download subtitles directly from YouTube, remove formatting noise and HTML artif
   - [Installing yt-dlp](#installing-yt-dlp)
   - [Installing ffmpeg](#installing-ffmpeg)
   - [Installing Deno](#installing-deno)
-  - [Enabling EJS challenge solver scripts](#enabling-ejs-challenge-solver-scripts)
   - ["No PO Token provider detected" heads-up](#no-po-token-provider-detected-at-1270014416-every-time-you-run-a-command)
   - ["No subtitles found" even though captions exist](#no-subtitles-found-even-though-the-video-clearly-has-captions)
   - [The PO Token fix stopped working again](#the-po-token-fix-was-working-then-suddenly-stopped-again)
@@ -104,10 +103,9 @@ subtitleify depends on the following tools:
 |---|---|---|
 |yt-dlp|Fetches subtitle data from YouTube|Download|
 |Deno|JavaScript runtime used internally by yt-dlp to solve YouTube's signature/challenge scripts|Download|
-|EJS challenge scripts (`yt-dlp-ejs`)|Provides the scripts yt-dlp runs to solve YouTube's JavaScript challenges|Download|
 |ffmpeg|Embeds subtitles into video files|Merge|
 
-subtitleify itself doesn't call Deno or EJS directly — both are used internally by `yt-dlp`. Deno is the JavaScript runtime; EJS provides the challenge-solver scripts. Because of this, subtitleify checks for Deno only in **download** and **languages** modes; merge mode only requires `ffmpeg`. EJS downloads are enabled automatically by subtitleify (see [Enabling EJS challenge solver scripts](#enabling-ejs-challenge-solver-scripts) below).
+subtitleify itself doesn't call Deno directly — it's a dependency of `yt-dlp`, which needs a real JS runtime to keep working as YouTube's anti-bot challenges evolve. Because of this, subtitleify only checks for Deno when you run it in **download** mode; merge mode only requires `ffmpeg`.
 
 ### Installing yt-dlp
 
@@ -146,20 +144,6 @@ pipx upgrade yt-dlp
 ```bash
 curl -fsSL https://deno.land/install.sh | sh
 ```
-
-Use Deno `2.3.0` or newer. This is the minimum version currently listed in yt-dlp's [EJS setup guide](https://github.com/yt-dlp/yt-dlp/wiki/EJS#deno).
-
-### Enabling EJS challenge solver scripts
-
-Deno alone is not enough: yt-dlp also needs its external JavaScript challenge-solver scripts (`yt-dlp-ejs`). Since subtitleify recommends installing yt-dlp through `pipx`, those scripts may not be included automatically with a plain `pipx install yt-dlp`.
-
-subtitleify enables GitHub downloads for the EJS scripts on **every yt-dlp invocation** by passing this option internally:
-
-```bash
---remote-components ejs:github
-```
-
-yt-dlp downloads the scripts from the official [yt-dlp/ejs](https://github.com/yt-dlp/ejs) project when they are needed. You do not need to run a separate installation command or inject another package into the `pipx` environment. GitHub and its release assets must be reachable from your network for this automatic download to work. This setting does not remove the need for Deno. Keep yt-dlp updated with `pipx upgrade yt-dlp` so it recognizes the remote-components option and receives current YouTube extractor fixes.
 
 ### "No PO Token provider detected at 127.0.0.1:4416" every time you run a command
 

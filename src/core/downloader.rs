@@ -160,9 +160,6 @@ pub fn temp_id() -> String {
 
 fn build_yt_dlp(base_args: &[&str], browser: Option<&str>, url: &str, verbose: bool) -> Command {
     let mut cmd = Command::new("yt-dlp");
-    // PyPI/pipx installs may not include yt-dlp-ejs. Allow yt-dlp to fetch
-    // its maintained EJS challenge scripts from GitHub whenever required.
-    cmd.args(["--remote-components", "ejs:github"]);
     cmd.args(base_args);
     if verbose {
         cmd.arg("-v");
@@ -531,32 +528,4 @@ pub fn download_with_retry(
     }
 
     Err(last_err.into())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::build_yt_dlp;
-
-    #[test]
-    fn yt_dlp_commands_enable_the_github_ejs_component() {
-        let command = build_yt_dlp(&[], None, "https://youtu.be/example", false);
-        let args: Vec<String> = command
-            .get_args()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect();
-
-        assert!(args
-            .windows(2)
-            .any(|pair| { pair[0] == "--remote-components" && pair[1] == "ejs:github" }));
-
-        let ejs_option = args
-            .iter()
-            .position(|arg| arg == "--remote-components")
-            .expect("EJS option should be present");
-        let end_of_options = args
-            .iter()
-            .position(|arg| arg == "--")
-            .expect("URL separator should be present");
-        assert!(ejs_option < end_of_options);
-    }
 }
