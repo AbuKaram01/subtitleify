@@ -1,0 +1,8 @@
+{"wireMagic":"pb3","events":[
+{"tStartMs":0,"dDurationMs":400000,"id":1,"wpWinPosId":1,"wsWinStyleId":1},
+{"tStartMs":160,"dDurationMs":5120,"wWinId":1,"segs":[{"utf8":"what","acAsrConf":0},{"utf8":" is","tOffsetMs":240,"acAsrConf":0},{"utf8":" a","tOffsetMs":480,"acAsrConf":0},{"utf8":" cpu","tOffsetMs":720,"acAsrConf":0}]},
+{"tStartMs":2670,"dDurationMs":2610,"wWinId":1,"aAppend":1,"segs":[{"utf8":"\n"}]},
+{"tStartMs":2680,"dDurationMs":4880,"wWinId":1,"segs":[{"utf8":"the","acAsrConf":0},{"utf8":" central","tOffsetMs":400,"acAsrConf":0},{"utf8":" processing","tOffsetMs":800,"acAsrConf":0},{"utf8":" unit","tOffsetMs":1300,"acAsrConf":0}]},
+{"tStartMs":5280,"dDurationMs":2280,"wWinId":1,"aAppend":1,"segs":[{"utf8":"\n"}]},
+{"tStartMs":5290,"dDurationMs":6000,"wWinId":1,"segs":[{"utf8":"or"},{"utf8":" cpu","tOffsetMs":300},{"utf8":" is","tOffsetMs":600},{"utf8":" the","tOffsetMs":900},{"utf8":" brain","tOffsetMs":1200},{"utf8":" of","tOffsetMs":1500},{"utf8":" the","tOffsetMs":1700},{"utf8":" computer","tOffsetMs":1900}]}
+]}

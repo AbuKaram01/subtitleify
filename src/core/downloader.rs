@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use super::tools::{self, Tool};
 use super::types::{Playlist, PlaylistVideo, SubType};
 use super::util::clean_filename;
 
@@ -30,26 +31,7 @@ const BROWSER_PRIORITY: &[(&str, &[&str])] = &[
 ];
 
 fn is_installed(exe: &str) -> bool {
-    #[cfg(unix)]
-    {
-        Command::new("which")
-            .arg(exe)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
-    }
-    #[cfg(windows)]
-    {
-        Command::new("where")
-            .arg(exe)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
-    }
+    tools::is_on_path(exe)
 }
 
 // ── dependency checks ─────────────────────────────────────────────────────────
@@ -57,31 +39,46 @@ fn is_installed(exe: &str) -> bool {
 // These are pure checks: they report a problem, they don't print anything or
 // exit the process themselves. Callers (the `commands` layer) decide how and
 // when to surface the error, which makes this logic testable and reusable.
+//
+// `yt-dlp` and `deno` are found through `core::tools`: a copy installed by
+// `subtitleify setup` first, then `PATH`.
 
-fn require_tool(exe: &str, display_name: &str) -> Result<(), String> {
-    if is_installed(exe) {
-        return Ok(());
-    }
-    Err(format!(
-        "{display_name} not found — see the README for setup instructions."
-    ))
-}
-
-/// Checks whether `yt-dlp` is on `PATH`.
+/// Checks that `yt-dlp` is installed (by `setup`, or on `PATH`).
 pub fn require_yt_dlp() -> Result<(), String> {
-    require_tool("yt-dlp", "yt-dlp")
+    match tools::locate(Tool::YtDlp) {
+        Some(_) => Ok(()),
+        None => Err(
+            "yt-dlp not found — run `subtitleify setup` to install it (or see the README)."
+                .to_string(),
+        ),
+    }
 }
 
-/// Checks whether `ffmpeg` is on `PATH`.
+/// Checks that `ffmpeg` is on `PATH`. Only `merge` needs it, and it is never
+/// downloaded by `setup`.
 pub fn require_ffmpeg() -> Result<(), String> {
-    require_tool("ffmpeg", "ffmpeg")
+    match tools::locate(Tool::Ffmpeg) {
+        Some(_) => Ok(()),
+        None => Err(
+            "ffmpeg not found — `merge` needs it. Run `subtitleify setup` to install it, \
+             or install it with your package manager."
+                .to_string(),
+        ),
+    }
 }
 
-/// Checks whether `deno` is on `PATH`. `yt-dlp` shells out to Deno
-/// internally to run YouTube's signature/challenge scripts, so this is
-/// checked alongside `yt-dlp` itself before any download begins.
+/// Checks that `deno` is installed (by `setup`, or on `PATH`). `yt-dlp`
+/// shells out to Deno internally to run YouTube's signature/challenge
+/// scripts, so this is checked alongside `yt-dlp` itself before any
+/// download begins.
 pub fn require_deno() -> Result<(), String> {
-    require_tool("deno", "deno")
+    match tools::locate(Tool::Deno) {
+        Some(_) => Ok(()),
+        None => Err(
+            "deno not found — run `subtitleify setup` to install it (or see the README)."
+                .to_string(),
+        ),
+    }
 }
 
 // ── PO Token provider (soft check) ────────────────────────────────────────────
@@ -98,11 +95,18 @@ pub fn require_deno() -> Result<(), String> {
 /// extractor-args, and what this project's README has people run it on.
 const PO_TOKEN_PROVIDER_ADDR: &str = "127.0.0.1:4416";
 
-/// Best-effort, near-instant check for whether a PO Token provider is
-/// listening on its default port. `false` doesn't guarantee a download
-/// will fail — plenty of videos don't need a PO Token at all — so this is
-/// an upfront hint for `commands` to warn with, never a hard requirement.
-pub fn po_token_provider_reachable() -> bool {
+/// Whether a PO Token provider is available: the one installed by
+/// `subtitleify setup` (which yt-dlp runs on demand), or a server listening
+/// on the default port. `false` doesn't guarantee a download will fail —
+/// plenty of videos don't need a PO Token at all — so this is an upfront
+/// hint for `commands` to warn with, never a hard requirement.
+pub fn po_token_provider_available() -> bool {
+    tools::managed_dirs().is_some_and(|d| tools::pot_installed(&d)) || po_token_server_reachable()
+}
+
+/// Best-effort, near-instant check for whether a PO Token provider *server*
+/// is listening on its default port.
+pub fn po_token_server_reachable() -> bool {
     PO_TOKEN_PROVIDER_ADDR
         .to_socket_addrs()
         .ok()
@@ -159,7 +163,11 @@ pub fn temp_id() -> String {
 }
 
 fn build_yt_dlp(base_args: &[&str], browser: Option<&str>, url: &str, verbose: bool) -> Command {
-    let mut cmd = Command::new("yt-dlp");
+    let mut cmd = tools::command(Tool::YtDlp);
+    // The PO Token provider installed by `setup` (a no-op if it isn't there).
+    if let Some(dirs) = tools::managed_dirs() {
+        cmd.args(tools::pot_args(&dirs));
+    }
     cmd.args(base_args);
     if verbose {
         cmd.arg("-v");
@@ -197,12 +205,7 @@ fn opt_browser(browser: &str) -> Option<&str> {
 
 fn try_get_title(url: &str, browser: Option<&str>, verbose: bool) -> Option<String> {
     let output = build_yt_dlp(
-        &[
-            "--get-title",
-            "--no-check-certificates",
-            "--sleep-requests",
-            "2",
-        ],
+        &["--get-title", "--sleep-requests", "2"],
         browser,
         url,
         verbose,
@@ -255,13 +258,7 @@ fn try_fetch_playlist(
     browser: Option<&str>,
     verbose: bool,
 ) -> Result<Playlist, Box<dyn std::error::Error>> {
-    let output = build_yt_dlp(
-        &["--flat-playlist", "-J", "--no-check-certificates"],
-        browser,
-        url,
-        verbose,
-    )
-    .output()?;
+    let output = build_yt_dlp(&["--flat-playlist", "-J"], browser, url, verbose).output()?;
 
     if !output.status.success() {
         return Err("yt-dlp failed to fetch playlist info".into());
@@ -354,13 +351,7 @@ fn query_sub_langs_both(
     browser: Option<&str>,
     verbose: bool,
 ) -> Result<(Vec<String>, Vec<String>), String> {
-    let output = build_yt_dlp(
-        &["-j", "--ignore-errors", "--no-check-certificates"],
-        browser,
-        url,
-        verbose,
-    )
-    .output();
+    let output = build_yt_dlp(&["-j", "--ignore-errors"], browser, url, verbose).output();
 
     let stdout = match output {
         Ok(o) if !o.stdout.is_empty() => String::from_utf8_lossy(&o.stdout).to_string(),
@@ -456,7 +447,6 @@ fn run_download_json3(
         "json3",
         "-o",
         &output_template,
-        "--no-check-certificates",
         "--sleep-requests",
         "3",
         "--extractor-retries",

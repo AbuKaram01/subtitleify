@@ -11,7 +11,9 @@
 
 pub mod downloader;
 pub mod merger;
+pub mod net;
 pub mod parser;
+pub mod tools;
 pub mod types;
 pub mod util;
 pub mod writer;

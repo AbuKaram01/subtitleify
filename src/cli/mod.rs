@@ -36,7 +36,10 @@ Every subcommand is driven entirely by flags — no interactive prompts.\n\n\
   Download        : subtitleify download --url <URL> --type <TYPE> <LANGS> --format <FORMAT>\n\
   List languages  : subtitleify languages --url <URL>\n\
   Merge folder    : subtitleify merge folder --videos-dir <PATH> --subs-dir <PATH>\n\
-  Merge single    : subtitleify merge single --video <PATH> --sub <PATH> [--sub <PATH> ...]"
+  Merge single    : subtitleify merge single --video <PATH> --sub <PATH> [--sub <PATH> ...]\n\
+  Install tools   : subtitleify setup\n\
+  Update tools    : subtitleify update\n\
+  Check the setup : subtitleify doctor"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -47,7 +50,7 @@ pub struct Cli {
     pub verbose: bool,
 }
 
-/// The three things subtitleify can do.
+/// Everything subtitleify can do.
 #[derive(Subcommand)]
 pub enum Commands {
     /// Download subtitles from a video or playlist
@@ -59,6 +62,23 @@ pub enum Commands {
         #[command(subcommand)]
         mode: MergeCommand,
     },
+    /// Install everything subtitleify needs (yt-dlp, Deno, PO Token provider, ffmpeg) into its own folder
+    Setup(SetupArgs),
+    /// Update the tools installed by `setup` to their latest versions
+    Update,
+    /// Check that everything subtitleify needs is installed and working
+    Doctor,
+}
+
+/// Flags for `subtitleify setup`.
+#[derive(Args)]
+pub struct SetupArgs {
+    /// Download and install the latest versions again, even if already installed
+    #[arg(long)]
+    pub force: bool,
+    /// Do not install ffmpeg and ffprobe (about 350 MB; only `merge` needs them)
+    #[arg(long)]
+    pub no_ffmpeg: bool,
 }
 
 /// Flags for `subtitleify download`. `url`, `type_groups`, and `format`
@@ -408,5 +428,64 @@ mod tests {
         let auto: Vec<String> = vec!["ar".to_string()];
 
         assert!(match_available_pairs(&requested, &manual, &auto).is_err());
+    }
+
+    // ── tool-management subcommands ──
+
+    fn parse(argv: &[&str]) -> Result<Cli, clap::Error> {
+        let mut full = vec!["subtitleify"];
+        full.extend_from_slice(argv);
+        Cli::try_parse_from(full)
+    }
+
+    #[test]
+    fn setup_update_and_doctor_parse_without_flags() {
+        assert!(matches!(
+            parse(&["setup"]).unwrap().command,
+            Commands::Setup(SetupArgs {
+                force: false,
+                no_ffmpeg: false
+            })
+        ));
+        assert!(matches!(
+            parse(&["update"]).unwrap().command,
+            Commands::Update
+        ));
+        assert!(matches!(
+            parse(&["doctor"]).unwrap().command,
+            Commands::Doctor
+        ));
+    }
+
+    #[test]
+    fn setup_accepts_force_and_no_ffmpeg() {
+        assert!(matches!(
+            parse(&["setup", "--force"]).unwrap().command,
+            Commands::Setup(SetupArgs {
+                force: true,
+                no_ffmpeg: false
+            })
+        ));
+        assert!(matches!(
+            parse(&["setup", "--no-ffmpeg"]).unwrap().command,
+            Commands::Setup(SetupArgs {
+                force: false,
+                no_ffmpeg: true
+            })
+        ));
+        assert!(matches!(
+            parse(&["setup", "--no-ffmpeg", "--force"]).unwrap().command,
+            Commands::Setup(SetupArgs {
+                force: true,
+                no_ffmpeg: true
+            })
+        ));
+    }
+
+    #[test]
+    fn the_new_subcommands_reject_unknown_flags() {
+        assert!(parse(&["setup", "--nope"]).is_err());
+        assert!(parse(&["update", "extra"]).is_err());
+        assert!(parse(&["doctor", "--force"]).is_err());
     }
 }

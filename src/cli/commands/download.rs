@@ -11,7 +11,7 @@ use console::style;
 use crate::core::{
     downloader::{
         detect_browser, download_with_retry, fetch_playlist, get_video_title, is_playlist_url,
-        is_valid_youtube_url, list_available_subs, po_token_provider_reachable, require_deno,
+        is_valid_youtube_url, list_available_subs, po_token_provider_available, require_deno,
         require_yt_dlp, resolve_output_dir, temp_id, try_list_available_subs_both,
     },
     parser::process_json3,
@@ -350,15 +350,15 @@ fn resolve_browser(cli_browser: Option<&String>) -> String {
 
 // ── PO Token provider check (soft — see core::downloader) ────────────────────
 
-/// Prints a one-line heads-up if no PO Token provider is reachable on its
-/// default port. Never fails the run: plenty of videos don't need a PO
-/// Token at all, so this is purely a preemptive pointer toward the
-/// README's Troubleshooting section, shown upfront instead of only after a
-/// confusing "no subtitles" result downstream.
+/// Prints a one-line heads-up if no PO Token provider is available (neither
+/// the one `subtitleify setup` installs nor a server on its default port).
+/// Never fails the run: plenty of videos don't need a PO Token at all, so
+/// this is purely a preemptive pointer — shown upfront instead of only after
+/// a confusing "no subtitles" result downstream.
 fn warn_if_po_token_provider_unreachable() {
-    if !po_token_provider_reachable() {
+    if !po_token_provider_available() {
         eprintln!(
-            "  {}  No PO Token provider detected — see README Troubleshooting",
+            "  {}  No PO Token provider — run `subtitleify setup` (or see README Troubleshooting)",
             style("!").yellow().bold()
         );
     }

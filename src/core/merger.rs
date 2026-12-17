@@ -7,9 +7,10 @@
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::OnceLock;
 
+use super::tools::{self, Tool};
 use super::types::{MergeJob, SubEntry};
 use super::util::{clean_filename, lang_display_name, to_iso639_2, unique_path};
 
@@ -233,7 +234,7 @@ pub fn match_videos_to_subs(videos_dir: &Path, subs_dir: &Path) -> (Vec<MergeJob
 /// Returns the number of subtitle streams already embedded in a video file.
 /// Falls back to 0 if ffprobe is unavailable or fails.
 fn count_subtitle_streams(video_path: &Path) -> usize {
-    let output = Command::new("ffprobe")
+    let output = tools::command(Tool::Ffprobe)
         .args([
             "-v",
             "quiet",
@@ -274,7 +275,7 @@ pub fn merge_video(
     let output_path = unique_path(&output_dir.join(format!("{}.mkv", job.output_name)));
     let existing_sub_cnt = count_subtitle_streams(&job.video_path);
 
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = tools::command(Tool::Ffmpeg);
     cmd.arg("-y");
     cmd.arg("-i").arg(&job.video_path);
 
@@ -345,7 +346,7 @@ pub fn merge_single(
     };
     let output_path = unique_path(&candidate);
 
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = tools::command(Tool::Ffmpeg);
     cmd.arg("-y");
     cmd.arg("-i").arg(video_path);
 

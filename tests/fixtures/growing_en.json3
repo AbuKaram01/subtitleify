@@ -1,0 +1,9 @@
+{"wireMagic":"pb3","events":[
+{"tStartMs":1000,"segs":[{"utf8":"hello"}]},
+{"tStartMs":1400,"segs":[{"utf8":" everyone"}]},
+{"tStartMs":1900,"segs":[{"utf8":" welcome."}]},
+{"tStartMs":3000,"segs":[{"utf8":"today"}]},
+{"tStartMs":3400,"segs":[{"utf8":" we"}]},
+{"tStartMs":3800,"segs":[{"utf8":" will"}]},
+{"tStartMs":4200,"segs":[{"utf8":" learn"}]}
+]}

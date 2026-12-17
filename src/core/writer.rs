@@ -78,3 +78,97 @@ pub fn write_srt(cues: &[SubCue]) -> String {
     }
     out
 }
+
+// ── tests ─────────────────────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::parser::{group_into_cues, parse_json3};
+
+    fn cue(index: usize, start_ms: i64, end_ms: i64, text: &str) -> SubCue {
+        SubCue {
+            index,
+            start_ms,
+            end_ms,
+            text: text.to_string(),
+        }
+    }
+
+    #[test]
+    fn timestamps_use_the_right_separator_and_padding() {
+        assert_eq!(ms_to_vtt_timestamp(0), "00:00:00.000");
+        assert_eq!(ms_to_vtt_timestamp(59_999), "00:00:59.999");
+        assert_eq!(ms_to_vtt_timestamp(3_661_005), "01:01:01.005");
+        assert_eq!(ms_to_srt_timestamp(0), "00:00:00,000");
+        assert_eq!(ms_to_srt_timestamp(3_661_005), "01:01:01,005");
+    }
+
+    #[test]
+    fn rtl_languages_are_detected_by_base_code() {
+        for lang in ["ar", "ar-orig", "AR", "he", "fa-IR", "ur"] {
+            assert!(is_rtl_lang(lang), "{lang} is right-to-left");
+        }
+        for lang in ["en", "fr", "zh-Hans", "es-419", "ja"] {
+            assert!(!is_rtl_lang(lang), "{lang} is left-to-right");
+        }
+    }
+
+    #[test]
+    fn vtt_has_a_header_and_numbered_cues() {
+        let out = write_vtt(
+            &[
+                cue(1, 1_000, 2_500, "Hello"),
+                cue(2, 3_000, 4_000, "Two\nlines"),
+            ],
+            "en",
+        );
+        assert_eq!(
+            out,
+            "WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500\nHello\n\n2\n00:00:03.000 --> 00:00:04.000\nTwo\nlines\n\n"
+        );
+    }
+
+    #[test]
+    fn vtt_adds_rtl_styling_only_for_rtl_languages() {
+        let cues = [cue(1, 0, 1_000, "x")];
+        assert!(write_vtt(&cues, "ar").contains("STYLE\n::cue {\n  direction: rtl;"));
+        assert!(!write_vtt(&cues, "en").contains("STYLE"));
+    }
+
+    #[test]
+    fn srt_has_no_header_and_uses_commas() {
+        let out = write_srt(&[cue(1, 1_000, 2_500, "Hello"), cue(2, 3_000, 4_000, "Bye")]);
+        assert_eq!(
+            out,
+            "1\n00:00:01,000 --> 00:00:02,500\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nBye\n\n"
+        );
+        assert_eq!(write_srt(&[]), "");
+    }
+
+    // ── whole pipeline: raw json3 -> cues -> file text ──
+
+    #[test]
+    fn auto_caption_json3_becomes_clean_srt() {
+        let json = include_bytes!("../../tests/fixtures/auto_overlap_en.json3");
+        let srt = write_srt(&group_into_cues(parse_json3(json)));
+        assert_eq!(
+            srt,
+            "1\n00:00:00,160 --> 00:00:02,670\nwhat is a cpu\n\n\
+             2\n00:00:02,680 --> 00:00:05,280\nthe central processing unit\n\n\
+             3\n00:00:05,290 --> 00:00:11,290\nor cpu is the brain of the computer\n\n"
+        );
+    }
+
+    #[test]
+    fn arabic_json3_becomes_rtl_vtt() {
+        let json = include_bytes!("../../tests/fixtures/manual_ar.json3");
+        let vtt = write_vtt(&group_into_cues(parse_json3(json)), "ar");
+        assert_eq!(
+            vtt,
+            "WEBVTT\n\nSTYLE\n::cue {\n  direction: rtl;\n  unicode-bidi: embed;\n}\n\n\
+             1\n00:00:00.500 --> 00:00:02.500\nما هو المعالج؟\n\n\
+             2\n00:00:03.000 --> 00:00:05.500\nالمعالج هو عقل الحاسوب\n\n"
+        );
+    }
+}

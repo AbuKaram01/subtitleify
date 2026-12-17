@@ -9,6 +9,7 @@
 
 pub mod download;
 pub mod merge;
+pub mod tools;
 
 use console::style;
 

@@ -12,18 +12,7 @@ Download subtitles directly from YouTube, remove formatting noise and HTML artif
 
 - [Why subtitleify Exists](#why-subtitleify-exists)
 - [Before / After](#before--after)
-- [Requirements & Troubleshooting](#requirements--troubleshooting)
-  - [Installing yt-dlp](#installing-yt-dlp)
-  - [Installing ffmpeg](#installing-ffmpeg)
-  - [Installing Deno](#installing-deno)
-  - ["No PO Token provider detected" heads-up](#no-po-token-provider-detected-at-1270014416-every-time-you-run-a-command)
-  - ["No subtitles found" even though captions exist](#no-subtitles-found-even-though-the-video-clearly-has-captions)
-  - [The PO Token fix stopped working again](#the-po-token-fix-was-working-then-suddenly-stopped-again)
-  - ["language 'xx' not available"](#language-xx-not-available-for-a-language-you-know-exists)
-- [Installation](#installation)
-  - [Build from source](#build-from-source)
-  - [Debian / Ubuntu (.deb)](#debian--ubuntu-deb)
-  - [Fedora / RHEL / openSUSE (.rpm)](#fedora--rhel--opensuse-rpm)
+  - [The easy way: `subtitleify setup`](#the-easy-way-subtitleify-setup)
 - [Quick Start](#quick-start)
 - [Download Mode](#download-mode)
   - [Single video](#single-video)
@@ -37,6 +26,9 @@ Download subtitles directly from YouTube, remove formatting noise and HTML artif
 - [Command Line Options](#command-line-options)
   - [subtitleify download](#subtitleify-download)
   - [subtitleify languages](#subtitleify-languages)
+  - [subtitleify setup](#subtitleify-setup)
+  - [subtitleify update](#subtitleify-update)
+  - [subtitleify doctor](#subtitleify-doctor)
   - [subtitleify merge folder](#subtitleify-merge-folder)
   - [subtitleify merge single](#subtitleify-merge-single)
 - [License](#license)
@@ -95,179 +87,47 @@ Each cue appears once, in order, with no repeated text — a normal, readable su
 
 ---
 
-## Requirements & Troubleshooting
-
-subtitleify depends on the following tools:
-
-|Dependency|Purpose|Required for|
-|---|---|---|
-|yt-dlp|Fetches subtitle data from YouTube|Download|
-|Deno|JavaScript runtime used internally by yt-dlp to solve YouTube's signature/challenge scripts|Download|
-|ffmpeg|Embeds subtitles into video files|Merge|
+**You don't have to install any of these by hand:** `subtitleify setup` does it for you.
 
 subtitleify itself doesn't call Deno directly — it's a dependency of `yt-dlp`, which needs a real JS runtime to keep working as YouTube's anti-bot challenges evolve. Because of this, subtitleify only checks for Deno when you run it in **download** mode; merge mode only requires `ffmpeg`.
 
-### Installing yt-dlp
-
-Install it with `pipx` — this keeps it up to date and out of the way of your system Python. Avoid plain `pip install yt-dlp`; most distros now block `pip` from installing outside a virtual environment ([PEP 668](https://peps.python.org/pep-0668/)), and `pipx` is the supported way to install Python CLI tools system-wide without hitting that.
-
-|Platform|pipx|
-|---|---|
-|Debian / Ubuntu|`sudo apt install pipx`|
-|Fedora / RHEL|`sudo dnf install pipx`|
-|Arch Linux|`sudo pacman -S python-pipx`|
-|openSUSE|`sudo zypper install python3-pipx`|
+### The easy way: `subtitleify setup`
 
 ```bash
-pipx install yt-dlp
+subtitleify setup     # installs everything below, once
+subtitleify doctor    # checks that it is all in place
+subtitleify update    # later: refresh it all to the latest versions
 ```
 
-YouTube extraction can start failing if yt-dlp falls behind upstream, so keep it updated:
+`setup` downloads the official release files from GitHub into subtitleify's own folder (`~/.local/share/subtitleify` on Linux; set `SUBTITLEIFY_HOME` to put it somewhere else):
 
-```bash
-pipx upgrade yt-dlp
-```
+|Installed|Where it comes from|Size on disk|
+|---|---|---|
+|**yt-dlp**|[yt-dlp](https://github.com/yt-dlp/yt-dlp) — the standalone build, so no Python or `pipx` is needed|~40 MB|
+|**Deno**|[denoland/deno](https://github.com/denoland/deno)|~100 MB|
+|**PO Token provider** and its yt-dlp plugin|[bgutil-ytdlp-pot-provider-rs](https://github.com/jim60105/bgutil-ytdlp-pot-provider-rs)|~50 MB|
+|**ffmpeg** and **ffprobe**|[BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) — the newest numbered release branch, static GPL build|~350 MB|
 
-### Installing ffmpeg
+That is about 550 MB, mostly ffmpeg. If you will never use `merge`, run `subtitleify setup --no-ffmpeg` to skip it.
 
-|Platform|Command|
-|---|---|
-|Debian / Ubuntu|`sudo apt install ffmpeg`|
-|Fedora / RHEL|`sudo dnf install ffmpeg`|
-|Arch Linux|`sudo pacman -S ffmpeg`|
-|openSUSE|`sudo zypper install ffmpeg`|
-
-**Note:** on Fedora, plain `dnf install ffmpeg` (or the `ffmpeg-free` package) is enough for subtitleify — merging only stream-copies your existing video/audio and re-encodes the subtitle track, so the patented codecs behind RPM Fusion's full build aren't needed.
-
-### Installing Deno
-
-```bash
-curl -fsSL https://deno.land/install.sh | sh
-```
-
-### "No PO Token provider detected at 127.0.0.1:4416" every time you run a command
-
-`download` and `languages` both do a quick, near-instant check on startup for a PO Token provider listening on its default port, and print this as a heads-up if none is found — **before** doing any real work, rather than only after a confusing "no subtitles" result partway through. It's informational, not an error: subtitleify keeps going either way, since plenty of videos don't need a PO Token at all. If you keep seeing it and hit actual failures, follow the section below; if your downloads are working fine, it's safe to ignore.
-
-### "No subtitles found" even though the video clearly has captions
-
-As of 2026, YouTube increasingly requires a **PO Token** (Proof-of-Origin Token) before it will hand over subtitle data — without one, it can silently return an empty result instead of a clear error.
-
-**1. Confirm it's a PO Token issue.** Re-run the same command with `--verbose` and look for either of these in yt-dlp's own output:
-
-```bash
-subtitleify download --url "..." --type auto en --format srt --verbose
-```
-
-```
-[debug] [youtube] [pot] PO Token Providers: none
-...
-There are missing subtitles languages because a PO token was not provided.
-```
-
-**2. Install a PO Token provider plugin**, so yt-dlp can generate tokens automatically. Which command to run depends on how yt-dlp itself is installed — check first:
-
-```bash
-pipx list 2>/dev/null | grep -q yt-dlp && echo "pipx" || echo "not-pipx"
-```
-
-```bash
-# yt-dlp installed via pipx
-pipx inject yt-dlp bgutil-ytdlp-pot-provider
-
-# yt-dlp installed via plain pip
-pip install -U bgutil-ytdlp-pot-provider --break-system-packages
-```
-
-**3. Run the token-generation server.** Docker is the simplest option — no Node.js or extra Python setup needed on the host:
-
-```bash
-docker run --name bgutil-provider -d --restart unless-stopped -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider
-```
-
-`--restart unless-stopped` keeps the container coming back after a reboot — without it you'd need to `docker start bgutil-provider` by hand every time.
-
-**4. Verify it worked.** Re-run the same `--verbose` command and check the `PO Token Providers:` line — it should no longer say `none`:
-
-```
-[debug] [youtube] [pot] PO Token Providers: bgutil:http-1.3.1 (external), ...
-[youtube] [pot:bgutil:http] Generating a gvs PO Token for web_safari client via bgutil HTTP server
-[debug] [youtube] ...: Retrieved a gvs PO Token for web_safari client
-```
-
-Subtitles should now download normally. See the [yt-dlp PO Token Guide](https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide) if this doesn't resolve it — YouTube's requirements here shift over time.
-
-### The PO Token fix was working, then suddenly stopped again
-
-If subtitleify goes back to failing with `--verbose` showing something like:
-
-```
-WARNING: [youtube] [pot:bgutil:http] Error reaching GET http://127.0.0.1:4416/ping (caused by TransportError).
-```
-
-the plugin is still registered fine — the token *server* itself just isn't running anymore. Check its status:
-
-```bash
-docker ps -a | grep bgutil-provider
-```
-
-If it shows `Exited (137)`, that's almost always the Linux kernel's OOM killer, not a bug in the container — the host briefly ran low on memory and the kernel picked this process to kill. Bring it back and make it self-healing so this doesn't need manual attention again:
-
-```bash
-docker update --restart=unless-stopped bgutil-provider
-docker start bgutil-provider
-```
-
-If it keeps recurring, check how much memory headroom the host actually has, and cap the container so a memory spike can't take the rest of the system down with it:
-
-```bash
-free -h
-docker update --memory=512m --memory-swap=512m bgutil-provider
-```
-
-### "language 'xx' not available" for a language you know exists
-
-`--type`'s language list has to match the exact code yt-dlp reports, which isn't always the plain code you'd expect — a video might only expose `en-US` rather than `en`, for instance. List what's actually available and use that exact code:
-
-```bash
-subtitleify languages --url "..."
-```
-
----
-
-## Installation
-
-### Build from source
-
-```bash
-git clone https://github.com/AbuKaram01/subtitleify
-cd subtitleify
-cargo build --release
-sudo cp target/release/subtitleify /usr/local/bin/
-```
-
-### Debian / Ubuntu (.deb)
-
-```bash
-cargo install cargo-deb
-cargo deb
-sudo dpkg -i target/debian/subtitleify_*.deb
-```
-
-### Fedora / RHEL / openSUSE (.rpm)
-
-```bash
-cargo install cargo-generate-rpm
-cargo build --release
-cargo generate-rpm
-sudo rpm -i target/generate-rpm/subtitleify-*.rpm
-```
-
----
+- **Verified downloads.** Every file is checked against the SHA-256 that GitHub publishes with the same release (a checksum list, or the digest shown on the release page) before it is run or put in place. No published checksum means no install, and a failed check leaves whatever you already had untouched.
+- **Nothing is downloaded behind your back.** Only `setup` and `update` use the network for tools. ffmpeg is downloaded onto *your* machine from its publisher, not bundled with subtitleify.
+- **Installed copies win over `PATH`.** If there is none, subtitleify falls back to what is on your `PATH`, as before.
+- **The PO Token provider** runs on demand: yt-dlp starts `bgutil-pot` when a video needs a token, so there is no server to keep running and no Docker.
+- Run `subtitleify update` now and then — YouTube changes often and old yt-dlp versions stop working.
+- Downloads use your system's certificate store and honour `HTTPS_PROXY`. If GitHub's API is ever needed for a digest, set `GITHUB_TOKEN` to avoid its 60-requests-an-hour limit per address.
+- Tested end to end on Linux x86_64 (including a real `merge` with the downloaded ffmpeg). Linux aarch64, macOS and Windows use the same code with the release file names those projects publish, but have not been run there; ffmpeg has no download for macOS (`brew install ffmpeg`). On any other system, install the tools by hand as described below.
 
 # Quick Start
 
 Every command is driven entirely by flags — there is no interactive mode. `subtitleify --help` shows the full command list, and `subtitleify <command> --help` shows a command's flags.
+
+First time? Install the tools subtitleify needs, then check them:
+
+```bash
+subtitleify setup
+subtitleify doctor
+```
 
 ---
 
@@ -384,7 +244,7 @@ subtitleify --verbose download --url "..." --type auto en --format srt
 subtitleify download --url "..." --type auto en --format srt --verbose
 ```
 
-This is the fastest way to see *why* something silently comes back empty — e.g. a missing PO Token, a bot-check challenge, or SABR-only formats — without re-running yt-dlp by hand. See [Requirements & Troubleshooting](#requirements--troubleshooting) above.
+This is the fastest way to see *why* something silently comes back empty — e.g. a missing PO Token, a bot-check challenge, or SABR-only formats — without re-running yt-dlp by hand.
 
 ### `subtitleify download`
 
@@ -427,6 +287,23 @@ Lists every available manual and auto-generated language for `--url` and exits �
 |`--sub`||Subtitle file path (repeatable, at least one required)|
 |`--output`|`-o`|Output folder — defaults to alongside the source video|
 |`--verbose`|`-v`|Show ffmpeg's own output|
+
+### `subtitleify setup`
+
+Downloads and installs everything subtitleify needs into its own folder — yt-dlp, Deno, the PO Token provider with its plugin, and ffmpeg with ffprobe (see [The easy way](#the-easy-way-subtitleify-setup)). Tools that are already installed are left alone.
+
+|Flag|Description|
+|---|---|
+|`--force`|Download and install the latest versions again, even if already installed|
+|`--no-ffmpeg`|Skip ffmpeg and ffprobe (about 350 MB; only `merge` needs them)|
+
+### `subtitleify update`
+
+Brings the tools installed by `setup` up to their latest versions. A tool that is already the newest is not downloaded again, and one that `setup` never installed is skipped (a copy on your `PATH` is not touched). Takes no flags.
+
+### `subtitleify doctor`
+
+Shows, for yt-dlp, Deno, the PO Token provider and plugin, ffmpeg and ffprobe, which copy is used (installed by `setup`, or found on your `PATH`), its version and where it lives, whether a PO Token provider is ready, and whether a browser was detected for cookies. Exits with status 1 if yt-dlp or Deno is missing or won't run (the rest only matter for some videos, or for `merge`). Takes no flags.
 
 ---
 

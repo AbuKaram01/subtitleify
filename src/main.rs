@@ -31,5 +31,8 @@ fn main() {
         Commands::Download(args) => commands::download::run(args, cli.verbose),
         Commands::Languages(args) => commands::download::run_list_languages(args, cli.verbose),
         Commands::Merge { mode } => commands::merge::run(mode, cli.verbose),
+        Commands::Setup(args) => commands::tools::run_setup(args),
+        Commands::Update => commands::tools::run_update(),
+        Commands::Doctor => commands::tools::run_doctor(),
     }
 }
