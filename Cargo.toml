@@ -1,12 +1,13 @@
 [package]
-name        = "subtitleify"
-version     = "0.2.0"
-edition     = "2021"
-description = "Download, clean, and embed YouTube subtitles into videos"
-license     = "GPL-3.0-or-later"
-authors     = ["AbuKaram01"]
-repository  = "https://github.com/AbuKaram01/subtitleify"
-readme      = "README.md"
+name         = "subtitleify"
+version      = "0.3.0"
+edition      = "2021"
+rust-version = "1.89"
+description  = "Download, clean, and embed YouTube subtitles into videos"
+license      = "MIT"
+authors      = ["AbuKaram01"]
+repository   = "https://github.com/AbuKaram01/subtitleify"
+readme       = "README.md"
 
 [[bin]]
 name = "subtitleify"
@@ -14,14 +15,18 @@ path = "src/main.rs"
 
 [dependencies]
 clap        = { version = "4", features = ["derive"] }
-console     = "0.15"
+console     = "0.16"
 isolang     = { version = "2", features = ["english_names"] }
-dirs        = "5"
+dirs        = "7"
 encoding_rs = "0.8"
-glob        = "0.3"
-indicatif   = "0.17"
+indicatif   = "0.18"
 regex       = "1"
 serde_json  = "1"
+tar         = { version = "0.4", default-features = false }
+lzma-rs     = "0.3"
+sha2        = "0.11"
+ureq        = { version = "3", features = ["platform-verifier"] }
+zip         = { version = "9", default-features = false, features = ["deflate"] }
 
 # ── release optimizations ─────────────────────────────────────────────────────
 [profile.release]
@@ -36,11 +41,7 @@ name               = "subtitleify"
 maintainer         = "AbuKaram01"
 copyright          = "2026, AbuKaram01"
 license-file       = "LICENSE"
-extended-description = """\
-A fast CLI tool to download and clean YouTube subtitles.
-Supports VTT and SRT output, playlists, multiple languages,
-and subtitle merging into videos via ffmpeg. Fully flag-driven
-for scripting."""
+extended-description = "Download, clean, and embed YouTube subtitles into videos"
 depends            = "$auto, ffmpeg"
 section            = "utils"
 priority           = "optional"

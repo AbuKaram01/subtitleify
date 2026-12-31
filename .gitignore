@@ -7,9 +7,6 @@
 # Log files
 *.log
 
-# Temporary subtitle files created during download
-temp_subs_*
-
 # YouTube cookies / session files
 cookies.txt
 *.cookie

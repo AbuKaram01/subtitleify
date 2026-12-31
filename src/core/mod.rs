@@ -1,17 +1,23 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 AbuKaram01
 
-//! Pure domain logic: talking to `yt-dlp`/`ffmpeg`, parsing and cleaning
-//! subtitle data, and writing output files. Nothing here decides how to
-//! respond to a failure or calls `std::process::exit` — every fallible
-//! operation reports failure through a `Result` and leaves that decision
-//! to the `commands` layer that calls it. A few spots do print an
-//! occasional best-effort warning directly (e.g. a malformed json3 file),
-//! but never exit on their own.
+//! The domain logic. Nothing in here prints, asks questions or exits the
+//! process: every fallible operation reports failure through a `Result`, and
+//! the `commands` layer decides what that failure means for the run.
+//!
+//! - [`subtitles`]: parsing YouTube's json3 captions into clean cues and
+//!   writing them as SRT.
+//! - [`youtube`]: asking `yt-dlp` what a video offers and downloading it.
+//! - [`merge`]: pairing videos with subtitle files and embedding them with
+//!   `ffmpeg`.
+//! - [`tools`]: locating, installing and updating the external programs;
+//!   [`net`] is the HTTPS client the installer downloads with.
+//! - [`files`] and [`language`]: small shared helpers.
 
-pub mod downloader;
-pub mod merger;
-pub mod parser;
-pub mod types;
-pub mod util;
-pub mod writer;
+pub mod files;
+pub mod language;
+pub mod merge;
+pub mod net;
+pub mod subtitles;
+pub mod tools;
+pub mod youtube;

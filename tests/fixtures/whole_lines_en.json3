@@ -1,0 +1,7 @@
+{"wireMagic":"pb3","events":[
+{"tStartMs":0,"dDurationMs":1000000,"id":1,"wpWinPosId":1,"wsWinStyleId":1},
+{"tStartMs":1000,"dDurationMs":2000,"segs":[{"utf8":"Welcome to the show."}]},
+{"tStartMs":3000,"dDurationMs":500,"segs":[{"utf8":"\n"}]},
+{"tStartMs":9000,"dDurationMs":2500,"segs":[{"utf8":"Today we talk about\nprocessors, and how they work."}]},
+{"tStartMs":12000,"dDurationMs":1500,"segs":[{"utf8":"[Applause]"}]}
+]}
